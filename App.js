@@ -73,7 +73,7 @@ export default function App() {
 
   async function addMp3Link() {
     const clean = url.trim();
-    if (!/^https?:\\/\\//i.test(clean) || !/\\.(mp3|m4a|aac|wav|ogg)(\\?|#|$)/i.test(clean)) {
+    if (!(clean.startsWith("https://") || clean.startsWith("http://")) || ![".mp3", ".m4a", ".aac", ".wav", ".ogg"].some(ext => clean.toLowerCase().includes(ext))) {
       Alert.alert("Check the audio link", "Paste a direct HTTPS or HTTP audio-file URL ending in .mp3, .m4a, .aac, .wav or .ogg.");
       return;
     }
