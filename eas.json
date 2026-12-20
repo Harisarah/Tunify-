@@ -2,10 +2,12 @@
   "cli": { "version": ">= 16.0.0", "appVersionSource": "remote" },
   "build": {
     "preview": {
+      "node": "22.14.0",
       "distribution": "internal",
       "android": { "buildType": "apk" }
     },
     "production": {
+      "node": "22.14.0",
       "android": { "buildType": "app-bundle" }
     }
   }
