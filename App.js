@@ -9,6 +9,11 @@ import * as DocumentPicker from "expo-document-picker";
 import * as FileSystem from "expo-file-system/legacy";
 import { useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
 
+function formatTime(value) {
+  const seconds = Math.max(0, Math.floor(Number(value) || 0));
+  return Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
+}
+
 const DOWNLOAD_DIR = FileSystem.documentDirectory + "tunify_downloads/";
 const INDEX_FILE = DOWNLOAD_DIR + "library.json";
 
@@ -220,7 +225,45 @@ export default function App() {
       </View>
 
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        {tab === "Discover" ? (
+        {tab === "Now Playing" ? (
+          <View style={styles.nowPlaying}>
+            <Text style={styles.eyebrow}>NOW PLAYING</Text>
+            <View style={styles.artwork}>
+              <View style={styles.artworkRing}>
+                <View style={styles.artworkDisc}>
+                  <View style={styles.artworkCenter}>
+                    <Ionicons name="musical-note" size={42} color="#C8FF42" />
+                  </View>
+                </View>
+              </View>
+            </View>
+            <Text numberOfLines={2} style={styles.nowTitle}>{selected ? selected.title : "Choose your music"}</Text>
+            <Text numberOfLines={1} style={styles.nowArtist}>{selected ? selected.artist : "Your music. Your world."}</Text>
+            <View style={styles.visualizer}>
+              {[18,34,25,48,30,56,23,42,18,35,52,27,44,20,34,48,24].map((height,index) => (
+                <View key={index} style={[styles.visualBar,{height:status.playing ? height : 5}]} />
+              ))}
+            </View>
+            <View style={styles.progressTrack}>
+              <View style={[styles.progressFill,{width:status.duration > 0 ? Math.min(100,(status.currentTime / status.duration) * 100) + "%" : "0%"}]} />
+            </View>
+            <View style={styles.timeRow}>
+              <Text style={styles.timeText}>{formatTime(status.currentTime)}</Text>
+              <Text style={styles.timeText}>{formatTime(status.duration)}</Text>
+            </View>
+            <View style={styles.nowControls}>
+              <TouchableOpacity onPress={previousTrack} style={styles.nowSide}><Ionicons name="play-skip-back" size={27} color="#E9EDE5" /></TouchableOpacity>
+              <TouchableOpacity onPress={togglePlayback} style={styles.nowPlay}>
+                <Ionicons name={status.playing ? "pause" : "play"} size={30} color="#090B0A" />
+              </TouchableOpacity>
+              <TouchableOpacity onPress={nextTrack} style={styles.nowSide}><Ionicons name="play-skip-forward" size={27} color="#E9EDE5" /></TouchableOpacity>
+            </View>
+            <TouchableOpacity style={styles.backLibrary} onPress={() => setTab("Library")}>
+              <Ionicons name="list" size={18} color="#C8FF42" />
+              <Text style={styles.backLibraryText}>YOUR PLAYLIST</Text>
+            </TouchableOpacity>
+          </View>
+        ) : tab === "Discover" ? (
           <>
             <Text style={styles.eyebrow}>DISCOVER LEGAL FREE MUSIC</Text>
             <Text style={styles.heading}>Find your next song.</Text>
@@ -310,15 +353,15 @@ export default function App() {
         )}
       </ScrollView>
 
-      <View style={styles.playerBar}>
+      <TouchableOpacity activeOpacity={0.9} style={styles.playerBar} onPress={() => setTab("Now Playing")}>
         <View style={styles.miniArt}><Ionicons name="musical-note" color="#C8FF42" size={18} /></View>
         <View style={styles.playerText}><Text numberOfLines={1} style={styles.playerTitle}>{selected ? selected.title : "Nothing playing"}</Text><Text style={styles.artist}>{selected ? selected.artist : "Choose a song to begin"}</Text></View>
         <TouchableOpacity onPress={previousTrack} style={styles.control}><Ionicons name="play-skip-back" size={19} color="#F3F5F0" /></TouchableOpacity>
         <TouchableOpacity onPress={togglePlayback} style={styles.playButton}><Ionicons name={status.playing ? "pause" : "play"} size={22} color="#090B0A" /></TouchableOpacity>
         <TouchableOpacity onPress={nextTrack} style={styles.control}><Ionicons name="play-skip-forward" size={19} color="#F3F5F0" /></TouchableOpacity>
-      </View>
+      </TouchableOpacity>
       <View style={styles.nav}>
-        {[["Home", "home"], ["Discover", "compass"], ["Library", "library"]].map(([item, icon]) => (
+        {[["Home", "home"], ["Discover", "compass"], ["Library", "library"], ["Now Playing", "disc"]].map(([item, icon]) => (
           <TouchableOpacity key={item} style={styles.navItem} onPress={() => setTab(item)}>
             <Ionicons name={icon} size={20} color={tab === item ? "#C8FF42" : "#777E76"} />
             <Text style={[styles.navLabel, tab === item && styles.navActive]}>{item}</Text>
@@ -373,5 +416,23 @@ const styles = StyleSheet.create({
   smallAction:{width:44,height:44,borderRadius:11,backgroundColor:"#C8FF42",alignItems:"center",justifyContent:"center"},
   discoverCard:{flexDirection:"row",alignItems:"center",gap:12,backgroundColor:"#171B17",borderRadius:13,padding:14,marginTop:18},
   downloadButton:{width:38,height:38,alignItems:"center",justifyContent:"center",borderRadius:10,backgroundColor:"#20271E"},
-  sourceLink:{color:"#C8FF42",fontSize:11,marginTop:12}
+  sourceLink:{color:"#C8FF42",fontSize:11,marginTop:12},
+  nowPlaying:{alignItems:"center",paddingTop:8,paddingBottom:20},
+  artwork:{width:250,height:250,borderRadius:24,backgroundColor:"#172017",alignItems:"center",justifyContent:"center",marginTop:28,marginBottom:28,borderWidth:1,borderColor:"#34412B"},
+  artworkRing:{width:196,height:196,borderRadius:98,borderWidth:2,borderColor:"#647A36",alignItems:"center",justifyContent:"center",backgroundColor:"#0D110D"},
+  artworkDisc:{width:150,height:150,borderRadius:75,backgroundColor:"#242D20",alignItems:"center",justifyContent:"center",borderWidth:1,borderColor:"#8BAE38"},
+  artworkCenter:{width:78,height:78,borderRadius:39,backgroundColor:"#11170F",alignItems:"center",justifyContent:"center",borderWidth:2,borderColor:"#C8FF42"},
+  nowTitle:{color:"#F3F5F0",fontSize:23,fontWeight:"800",textAlign:"center",marginTop:8},
+  nowArtist:{color:"#9AA394",fontSize:13,marginTop:7},
+  visualizer:{height:62,flexDirection:"row",alignItems:"center",justifyContent:"center",gap:5,marginTop:24,marginBottom:22},
+  visualBar:{width:5,borderRadius:4,backgroundColor:"#C8FF42"},
+  progressTrack:{height:4,backgroundColor:"#293126",borderRadius:4,alignSelf:"stretch",marginTop:10},
+  progressFill:{height:4,backgroundColor:"#C8FF42",borderRadius:4},
+  timeRow:{alignSelf:"stretch",flexDirection:"row",justifyContent:"space-between",marginTop:8},
+  timeText:{color:"#899187",fontSize:10},
+  nowControls:{flexDirection:"row",alignItems:"center",justifyContent:"center",gap:38,marginTop:28},
+  nowSide:{padding:8},
+  nowPlay:{width:68,height:68,borderRadius:34,backgroundColor:"#C8FF42",alignItems:"center",justifyContent:"center"},
+  backLibrary:{flexDirection:"row",alignItems:"center",gap:8,marginTop:28,padding:12},
+  backLibraryText:{color:"#C8FF42",fontSize:10,letterSpacing:1.5,fontWeight:"800"}
 });
