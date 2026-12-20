@@ -5,9 +5,11 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
-    "splash": {
-      "backgroundColor": "#090B0A"
-    },
+    "splash": { "backgroundColor": "#090B0A" },
+    "plugins": [
+      ["expo-audio", { "enableBackgroundPlayback": true }],
+      "expo-document-picker"
+    ],
     "android": {
       "package": "com.harisarah.tunify"
     }
