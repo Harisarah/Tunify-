@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import {
-  SafeAreaView, View, Text, TouchableOpacity, ScrollView, StyleSheet,
+  SafeAreaView, View, Text, TouchableOpacity, ScrollView, StyleSheet, Image,
   Alert, TextInput, ActivityIndicator, Linking
 } from "react-native";
 import { StatusBar } from "expo-status-bar";
@@ -182,6 +182,23 @@ export default function App() {
     }
   }
 
+  async function chooseArtwork() {
+    if (!selected) {
+      Alert.alert("Choose a song first", "Play or select a track before adding its poster.");
+      return;
+    }
+    try {
+      const result = await DocumentPicker.getDocumentAsync({
+        type: ["image/*"], copyToCacheDirectory: true, multiple: false
+      });
+      if (result.canceled || !result.assets?.[0]) return;
+      const artworkUri = result.assets[0].uri;
+      setTracks(old => old.map(track => track.id === selected.id ? { ...track, artworkUri } : track));
+    } catch (error) {
+      Alert.alert("Artwork unavailable", "Please choose an image from your phone.");
+    }
+  }
+
   async function playTrack(index) {
     const track = tracks[index];
     if (!track) return;
@@ -220,7 +237,7 @@ export default function App() {
           <Text style={styles.tagline}>YOUR MUSIC. YOUR WORLD.</Text>
         </View>
         <TouchableOpacity style={styles.avatar} onPress={addMusic}>
-          <Ionicons name="add" size={23} color="#C8FF42" />
+          <Ionicons name="add" size={23} color="#28C7FF" />
         </TouchableOpacity>
       </View>
 
@@ -228,15 +245,20 @@ export default function App() {
         {tab === "Now Playing" ? (
           <View style={styles.nowPlaying}>
             <Text style={styles.eyebrow}>NOW PLAYING</Text>
-            <View style={styles.artwork}>
-              <View style={styles.artworkRing}>
-                <View style={styles.artworkDisc}>
-                  <View style={styles.artworkCenter}>
-                    <Ionicons name="musical-note" size={42} color="#C8FF42" />
+            <TouchableOpacity activeOpacity={0.9} style={styles.artwork} onPress={chooseArtwork}>
+              {selected?.artworkUri ? (
+                <Image source={{ uri: selected.artworkUri }} style={styles.posterImage} resizeMode="cover" />
+              ) : (
+                <View style={styles.artworkRing}>
+                  <View style={styles.artworkDisc}>
+                    <View style={styles.artworkCenter}>
+                      <Ionicons name="musical-note" size={42} color="#28C7FF" />
+                    </View>
                   </View>
                 </View>
-              </View>
-            </View>
+              )}
+              {!selected?.artworkUri && <View style={styles.posterHint}><Ionicons name="image-outline" size={14} color="#28C7FF" /><Text style={styles.posterHintText}>ADD SONG POSTER</Text></View>}
+            </TouchableOpacity>
             <Text numberOfLines={2} style={styles.nowTitle}>{selected ? selected.title : "Choose your music"}</Text>
             <Text numberOfLines={1} style={styles.nowArtist}>{selected ? selected.artist : "Your music. Your world."}</Text>
             <View style={styles.visualizer}>
@@ -259,7 +281,7 @@ export default function App() {
               <TouchableOpacity onPress={nextTrack} style={styles.nowSide}><Ionicons name="play-skip-forward" size={27} color="#E9EDE5" /></TouchableOpacity>
             </View>
             <TouchableOpacity style={styles.backLibrary} onPress={() => setTab("Library")}>
-              <Ionicons name="list" size={18} color="#C8FF42" />
+              <Ionicons name="list" size={18} color="#28C7FF" />
               <Text style={styles.backLibraryText}>YOUR PLAYLIST</Text>
             </TouchableOpacity>
           </View>
@@ -373,7 +395,7 @@ export default function App() {
 }
 
 const styles = StyleSheet.create({
-  safe:{flex:1,backgroundColor:"#090B0A"},
+  safe:{flex:1,backgroundColor:"#07111B"},
   header:{paddingHorizontal:22,paddingTop:12,paddingBottom:10,flexDirection:"row",justifyContent:"space-between",alignItems:"center"},
   brand:{color:"#F3F5F0",fontSize:25,fontWeight:"900",letterSpacing:2},
   dot:{color:"#C8FF42"},
@@ -383,7 +405,7 @@ const styles = StyleSheet.create({
   eyebrow:{color:"#C8FF42",fontSize:10,letterSpacing:2,marginTop:23,fontWeight:"700"},
   heading:{color:"#F3F5F0",fontSize:37,lineHeight:41,fontWeight:"800",marginTop:8,marginBottom:20},
   helper:{color:"#899187",fontSize:11,lineHeight:17,marginTop:12},
-  search:{height:52,borderRadius:13,backgroundColor:"#171B17",flexDirection:"row",alignItems:"center",paddingHorizontal:15,gap:11},
+  search:{height:52,borderRadius:13,backgroundColor:"#101F2B",flexDirection:"row",alignItems:"center",paddingHorizontal:15,gap:11},
   searchText:{color:"#B2B9AE",fontSize:12},
   sectionRow:{marginTop:25,marginBottom:14,flexDirection:"row",justifyContent:"space-between",alignItems:"center"},
   section:{color:"#F0F2ED",fontSize:18,fontWeight:"700",marginTop:22,marginBottom:12},
@@ -393,8 +415,8 @@ const styles = StyleSheet.create({
   emptySub:{color:"#899187",fontSize:12,textAlign:"center"},
   track:{flexDirection:"row",alignItems:"center",paddingVertical:10,gap:12},
   result:{flexDirection:"row",alignItems:"center",paddingVertical:12,gap:12,borderBottomWidth:1,borderBottomColor:"#20271E"},
-  trackArt:{width:46,height:46,borderRadius:10,backgroundColor:"#20271E",alignItems:"center",justifyContent:"center"},
-  activeArt:{backgroundColor:"#303D2B"},
+  trackArt:{width:46,height:46,borderRadius:10,backgroundColor:"#132A3B",alignItems:"center",justifyContent:"center"},
+  activeArt:{backgroundColor:"#17405A"},
   trackText:{flex:1,minWidth:0},
   trackTitle:{color:"#F0F2ED",fontSize:13,fontWeight:"600"},
   artist:{color:"#8B9288",fontSize:10,marginTop:3},
@@ -418,15 +440,18 @@ const styles = StyleSheet.create({
   downloadButton:{width:38,height:38,alignItems:"center",justifyContent:"center",borderRadius:10,backgroundColor:"#20271E"},
   sourceLink:{color:"#C8FF42",fontSize:11,marginTop:12},
   nowPlaying:{alignItems:"center",paddingTop:8,paddingBottom:20},
-  artwork:{width:250,height:250,borderRadius:24,backgroundColor:"#172017",alignItems:"center",justifyContent:"center",marginTop:28,marginBottom:28,borderWidth:1,borderColor:"#34412B"},
-  artworkRing:{width:196,height:196,borderRadius:98,borderWidth:2,borderColor:"#647A36",alignItems:"center",justifyContent:"center",backgroundColor:"#0D110D"},
-  artworkDisc:{width:150,height:150,borderRadius:75,backgroundColor:"#242D20",alignItems:"center",justifyContent:"center",borderWidth:1,borderColor:"#8BAE38"},
-  artworkCenter:{width:78,height:78,borderRadius:39,backgroundColor:"#11170F",alignItems:"center",justifyContent:"center",borderWidth:2,borderColor:"#C8FF42"},
+  artwork:{width:250,height:250,borderRadius:24,backgroundColor:"#172017",alignItems:"center",justifyContent:"center",marginTop:28,marginBottom:28,borderWidth:1,borderColor:"#1A759C"},
+  posterImage:{width:"100%",height:"100%",borderRadius:23},
+  posterHint:{position:"absolute",bottom:10,alignSelf:"center",flexDirection:"row",alignItems:"center",gap:5,backgroundColor:"rgba(4,13,20,0.78)",paddingHorizontal:10,paddingVertical:6,borderRadius:12},
+  posterHintText:{color:"#28C7FF",fontSize:9,letterSpacing:1,fontWeight:"800"},
+  artworkRing:{width:196,height:196,borderRadius:98,borderWidth:2,borderColor:"#176B91",alignItems:"center",justifyContent:"center",backgroundColor:"#081A27"},
+  artworkDisc:{width:150,height:150,borderRadius:75,backgroundColor:"#10324A",alignItems:"center",justifyContent:"center",borderWidth:1,borderColor:"#28C7FF"},
+  artworkCenter:{width:78,height:78,borderRadius:39,backgroundColor:"#081A27",alignItems:"center",justifyContent:"center",borderWidth:2,borderColor:"#C8FF42"},
   nowTitle:{color:"#F3F5F0",fontSize:23,fontWeight:"800",textAlign:"center",marginTop:8},
   nowArtist:{color:"#9AA394",fontSize:13,marginTop:7},
   visualizer:{height:62,flexDirection:"row",alignItems:"center",justifyContent:"center",gap:5,marginTop:24,marginBottom:22},
   visualBar:{width:5,borderRadius:4,backgroundColor:"#C8FF42"},
-  progressTrack:{height:4,backgroundColor:"#293126",borderRadius:4,alignSelf:"stretch",marginTop:10},
+  progressTrack:{height:4,backgroundColor:"#1A3445",borderRadius:4,alignSelf:"stretch",marginTop:10},
   progressFill:{height:4,backgroundColor:"#C8FF42",borderRadius:4},
   timeRow:{alignSelf:"stretch",flexDirection:"row",justifyContent:"space-between",marginTop:8},
   timeText:{color:"#899187",fontSize:10},
