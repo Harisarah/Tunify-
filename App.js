@@ -263,7 +263,7 @@ export default function App() {
             <Text numberOfLines={1} style={styles.nowArtist}>{selected ? selected.artist : "Your music. Your world."}</Text>
             <View style={styles.visualizer}>
               {[18,34,25,48,30,56,23,42,18,35,52,27,44,20,34,48,24].map((height,index) => (
-                <View key={index} style={[styles.visualBar,{height:status.playing ? height : 5}]} />
+                <View key={index} style={[styles.visualBar,{height}]} />
               ))}
             </View>
             <View style={styles.progressTrack}>
@@ -274,7 +274,7 @@ export default function App() {
               <Text style={styles.timeText}>{formatTime(status.duration)}</Text>
             </View>
             <View style={styles.nowControls}>
-              <TouchableOpacity onPress={previousTrack} style={styles.nowSide}><Ionicons name="play-skip-back" size={27} color="#E9EDE5" /></TouchableOpacity>
+              <TouchableOpacity onPress={previousTrack} style={styles.nowSide}><Ionicons name="play-skip-back" size={27} color="#DCEAF2" /></TouchableOpacity>
               <TouchableOpacity onPress={togglePlayback} style={styles.nowPlay}>
                 <Ionicons name={status.playing ? "pause" : "play"} size={30} color="#090B0A" />
               </TouchableOpacity>
@@ -299,7 +299,7 @@ export default function App() {
             {searching && <Text style={styles.helper}>Searching licensed music…</Text>}
             {onlineResults.map(item => (
               <View key={item.id} style={styles.result}>
-                <View style={styles.trackArt}><Ionicons name="musical-note" size={21} color="#C8FF42" /></View>
+                <View style={styles.trackArt}><Ionicons name="musical-note" size={21} color="#28C7FF" /></View>
                 <View style={styles.trackText}>
                   <Text numberOfLines={2} style={styles.trackTitle}>{item.title}</Text>
                   <Text numberOfLines={1} style={styles.artist}>{item.artist}</Text>
@@ -398,18 +398,18 @@ const styles = StyleSheet.create({
   safe:{flex:1,backgroundColor:"#07111B"},
   header:{paddingHorizontal:22,paddingTop:12,paddingBottom:10,flexDirection:"row",justifyContent:"space-between",alignItems:"center"},
   brand:{color:"#F3F5F0",fontSize:25,fontWeight:"900",letterSpacing:2},
-  dot:{color:"#C8FF42"},
+  dot:{color:"#28C7FF"},
   tagline:{color:"#7F877B",fontSize:8,letterSpacing:2.1,marginTop:2},
   avatar:{width:42,height:42,borderRadius:21,borderWidth:1,borderColor:"#46513B",alignItems:"center",justifyContent:"center"},
   content:{paddingHorizontal:22,paddingBottom:24},
-  eyebrow:{color:"#C8FF42",fontSize:10,letterSpacing:2,marginTop:23,fontWeight:"700"},
+  eyebrow:{color:"#28C7FF",fontSize:10,letterSpacing:2,marginTop:23,fontWeight:"700"},
   heading:{color:"#F3F5F0",fontSize:37,lineHeight:41,fontWeight:"800",marginTop:8,marginBottom:20},
   helper:{color:"#899187",fontSize:11,lineHeight:17,marginTop:12},
   search:{height:52,borderRadius:13,backgroundColor:"#101F2B",flexDirection:"row",alignItems:"center",paddingHorizontal:15,gap:11},
   searchText:{color:"#B2B9AE",fontSize:12},
   sectionRow:{marginTop:25,marginBottom:14,flexDirection:"row",justifyContent:"space-between",alignItems:"center"},
   section:{color:"#F0F2ED",fontSize:18,fontWeight:"700",marginTop:22,marginBottom:12},
-  seeAll:{color:"#C8FF42",fontSize:10,letterSpacing:1,fontWeight:"800"},
+  seeAll:{color:"#28C7FF",fontSize:10,letterSpacing:1,fontWeight:"800"},
   empty:{borderWidth:1,borderColor:"#30382D",borderStyle:"dashed",borderRadius:16,padding:30,alignItems:"center",gap:10,marginTop:12},
   emptyTitle:{color:"#F0F2ED",fontSize:16,fontWeight:"700"},
   emptySub:{color:"#899187",fontSize:12,textAlign:"center"},
@@ -420,44 +420,44 @@ const styles = StyleSheet.create({
   trackText:{flex:1,minWidth:0},
   trackTitle:{color:"#F0F2ED",fontSize:13,fontWeight:"600"},
   artist:{color:"#8B9288",fontSize:10,marginTop:3},
-  license:{color:"#C8FF42",fontSize:9,marginTop:4},
-  playerBar:{marginHorizontal:10,marginBottom:8,backgroundColor:"#20271E",borderRadius:13,padding:8,flexDirection:"row",alignItems:"center",gap:8},
-  miniArt:{width:35,height:35,borderRadius:7,backgroundColor:"#303D2B",alignItems:"center",justifyContent:"center"},
+  license:{color:"#28C7FF",fontSize:9,marginTop:4},
+  playerBar:{marginHorizontal:10,marginBottom:8,backgroundColor:"#102536",borderWidth:1,borderColor:"#164967",borderRadius:16,padding:9,flexDirection:"row",alignItems:"center",gap:8},
+  miniArt:{width:38,height:38,borderRadius:10,backgroundColor:"#123B55",alignItems:"center",justifyContent:"center"},
   playerText:{flex:1,minWidth:0},
   playerTitle:{color:"#F2F4EF",fontSize:11,fontWeight:"700"},
   control:{padding:4},
-  playButton:{width:35,height:35,borderRadius:18,backgroundColor:"#C8FF42",alignItems:"center",justifyContent:"center"},
+  playButton:{width:38,height:38,borderRadius:19,backgroundColor:"#28C7FF",alignItems:"center",justifyContent:"center"},
   nav:{borderTopWidth:1,borderTopColor:"#1D221C",paddingTop:10,paddingBottom:8,flexDirection:"row",justifyContent:"space-around"},
   navItem:{alignItems:"center",gap:3,minWidth:65},
   navLabel:{color:"#777E76",fontSize:9},
-  navActive:{color:"#C8FF42",fontWeight:"700"},
+  navActive:{color:"#28C7FF",fontWeight:"700"},
   inputRow:{flexDirection:"row",alignItems:"center",gap:9,marginTop:15},
   input:{flex:1,color:"#F3F5F0",fontSize:12,minHeight:44,paddingHorizontal:12,backgroundColor:"#171B17",borderRadius:11},
-  actionButton:{width:46,height:44,borderRadius:11,backgroundColor:"#C8FF42",alignItems:"center",justifyContent:"center"},
+  actionButton:{width:46,height:44,borderRadius:11,backgroundColor:"#28C7FF",alignItems:"center",justifyContent:"center"},
   linkBox:{flexDirection:"row",gap:9,alignItems:"center"},
-  smallAction:{width:44,height:44,borderRadius:11,backgroundColor:"#C8FF42",alignItems:"center",justifyContent:"center"},
-  discoverCard:{flexDirection:"row",alignItems:"center",gap:12,backgroundColor:"#171B17",borderRadius:13,padding:14,marginTop:18},
-  downloadButton:{width:38,height:38,alignItems:"center",justifyContent:"center",borderRadius:10,backgroundColor:"#20271E"},
-  sourceLink:{color:"#C8FF42",fontSize:11,marginTop:12},
-  nowPlaying:{alignItems:"center",paddingTop:8,paddingBottom:20},
-  artwork:{width:250,height:250,borderRadius:24,backgroundColor:"#172017",alignItems:"center",justifyContent:"center",marginTop:28,marginBottom:28,borderWidth:1,borderColor:"#1A759C"},
+  smallAction:{width:44,height:44,borderRadius:11,backgroundColor:"#28C7FF",alignItems:"center",justifyContent:"center"},
+  discoverCard:{flexDirection:"row",alignItems:"center",gap:12,backgroundColor:"#102536",borderWidth:1,borderColor:"#164967",borderRadius:13,padding:14,marginTop:18},
+  downloadButton:{width:38,height:38,alignItems:"center",justifyContent:"center",borderRadius:10,backgroundColor:"#123B55"},
+  sourceLink:{color:"#28C7FF",fontSize:11,marginTop:12},
+  nowPlaying:{alignItems:"center",paddingTop:4,paddingBottom:24},
+  artwork:{width:286,height:286,borderRadius:30,backgroundColor:"#0D2232",alignItems:"center",justifyContent:"center",marginTop:22,marginBottom:24,borderWidth:1.5,borderColor:"#1D789F",overflow:"hidden",shadowColor:"#28C7FF",shadowOpacity:0.18,shadowRadius:22,elevation:10},
   posterImage:{width:"100%",height:"100%",borderRadius:23},
-  posterHint:{position:"absolute",bottom:10,alignSelf:"center",flexDirection:"row",alignItems:"center",gap:5,backgroundColor:"rgba(4,13,20,0.78)",paddingHorizontal:10,paddingVertical:6,borderRadius:12},
+  posterHint:{position:"absolute",bottom:14,alignSelf:"center",flexDirection:"row",alignItems:"center",gap:6,backgroundColor:"rgba(4,13,20,0.88)",paddingHorizontal:14,paddingVertical:9,borderRadius:18,borderWidth:1,borderColor:"#1D789F"},
   posterHintText:{color:"#28C7FF",fontSize:9,letterSpacing:1,fontWeight:"800"},
-  artworkRing:{width:196,height:196,borderRadius:98,borderWidth:2,borderColor:"#176B91",alignItems:"center",justifyContent:"center",backgroundColor:"#081A27"},
-  artworkDisc:{width:150,height:150,borderRadius:75,backgroundColor:"#10324A",alignItems:"center",justifyContent:"center",borderWidth:1,borderColor:"#28C7FF"},
-  artworkCenter:{width:78,height:78,borderRadius:39,backgroundColor:"#081A27",alignItems:"center",justifyContent:"center",borderWidth:2,borderColor:"#C8FF42"},
+  artworkRing:{width:220,height:220,borderRadius:110,borderWidth:1.5,borderColor:"#176B91",alignItems:"center",justifyContent:"center",backgroundColor:"#081A27"},
+  artworkDisc:{width:166,height:166,borderRadius:83,backgroundColor:"#10324A",alignItems:"center",justifyContent:"center",borderWidth:1,borderColor:"#28C7FF"},
+  artworkCenter:{width:82,height:82,borderRadius:41,backgroundColor:"#081A27",alignItems:"center",justifyContent:"center",borderWidth:2,borderColor:"#28C7FF"},
   nowTitle:{color:"#F3F5F0",fontSize:23,fontWeight:"800",textAlign:"center",marginTop:8},
   nowArtist:{color:"#9AA394",fontSize:13,marginTop:7},
-  visualizer:{height:62,flexDirection:"row",alignItems:"center",justifyContent:"center",gap:5,marginTop:24,marginBottom:22},
-  visualBar:{width:5,borderRadius:4,backgroundColor:"#C8FF42"},
+  visualizer:{height:68,flexDirection:"row",alignItems:"center",justifyContent:"center",gap:5,marginTop:20,marginBottom:18},
+  visualBar:{width:5,borderRadius:4,backgroundColor:"#28C7FF",opacity:0.95},
   progressTrack:{height:4,backgroundColor:"#1A3445",borderRadius:4,alignSelf:"stretch",marginTop:10},
-  progressFill:{height:4,backgroundColor:"#C8FF42",borderRadius:4},
+  progressFill:{height:4,backgroundColor:"#28C7FF",borderRadius:4},
   timeRow:{alignSelf:"stretch",flexDirection:"row",justifyContent:"space-between",marginTop:8},
   timeText:{color:"#899187",fontSize:10},
   nowControls:{flexDirection:"row",alignItems:"center",justifyContent:"center",gap:38,marginTop:28},
   nowSide:{padding:8},
-  nowPlay:{width:68,height:68,borderRadius:34,backgroundColor:"#C8FF42",alignItems:"center",justifyContent:"center"},
+  nowPlay:{width:72,height:72,borderRadius:36,backgroundColor:"#28C7FF",alignItems:"center",justifyContent:"center"},
   backLibrary:{flexDirection:"row",alignItems:"center",gap:8,marginTop:28,padding:12},
-  backLibraryText:{color:"#C8FF42",fontSize:10,letterSpacing:1.5,fontWeight:"800"}
+  backLibraryText:{color:"#28C7FF",fontSize:10,letterSpacing:1.5,fontWeight:"800"}
 });
