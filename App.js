@@ -104,7 +104,8 @@ export default function App() {
           if (!metaResponse.ok) return null;
           const meta = await metaResponse.json();
           const license = String(meta.metadata?.licenseurl || meta.metadata?.license || "");
-          const allowed = /creativecommons\\.org\\/licenses\\//i.test(license) || /public.?domain/i.test(license);
+          const normalizedLicense = license.toLowerCase();
+          const allowed = normalizedLicense.includes("creativecommons.org/licenses/") || normalizedLicense.includes("public domain") || normalizedLicense.includes("public-domain");
           if (!allowed) return null;
           const audio = (meta.files || []).find(file =>
             String(file.name || "").toLowerCase().endsWith(".mp3") &&
