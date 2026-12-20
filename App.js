@@ -41,6 +41,28 @@ export default function App() {
 
   useEffect(() => {
     let mounted = true;
+    async function handleAuthUrl(incomingUrl) {
+      if (!incomingUrl || !incomingUrl.startsWith("tunify://")) return;
+      try {
+        const query = incomingUrl.includes("?") ? incomingUrl.split("?")[1].split("#")[0] : "";
+        const fragment = incomingUrl.includes("#") ? incomingUrl.split("#")[1] : "";
+        const params = new URLSearchParams(query || fragment);
+        const code = params.get("code");
+        const access_token = params.get("access_token");
+        const refresh_token = params.get("refresh_token");
+        if (code) {
+          const { error } = await supabase.auth.exchangeCodeForSession(code);
+          if (error) throw error;
+        } else if (access_token && refresh_token) {
+          const { error } = await supabase.auth.setSession({ access_token, refresh_token });
+          if (error) throw error;
+        }
+      } catch (error) {
+        Alert.alert("Email confirmation", error.message || "The confirmation link could not be completed. Please request a new link.");
+      }
+    }
+    Linking.getInitialURL().then(handleAuthUrl).catch(() => {});
+    const linkSubscription = Linking.addEventListener("url", ({ url }) => handleAuthUrl(url));
     supabase.auth.getSession().then(({ data: { session } }) => {
       if (mounted) { setSession(session); setAuthReady(true); }
     }).catch(() => { if (mounted) setAuthReady(true); });
@@ -48,7 +70,7 @@ export default function App() {
       setSession(nextSession);
       setAuthReady(true);
     });
-    return () => { mounted = false; subscription.unsubscribe(); };
+    return () => { mounted = false; subscription.unsubscribe(); linkSubscription.remove(); };
   }, []);
 
   async function submitAuth() {
@@ -60,7 +82,7 @@ export default function App() {
     setAuthBusy(true);
     try {
       if (authMode === "signup") {
-        const { data, error } = await supabase.auth.signUp({ email: cleanEmail, password });
+        const { data, error } = await supabase.auth.signUp({ email: cleanEmail, password, options: { emailRedirectTo: "tunify://auth/callback" } });
         if (error) throw error;
         if (!data.session) Alert.alert("Check your email", "Confirm your email address, then return and sign in.");
       } else {
@@ -69,6 +91,23 @@ export default function App() {
       }
     } catch (error) {
       Alert.alert(authMode === "signup" ? "Couldn't create account" : "Login failed", error.message || "Please try again.");
+    } finally { setAuthBusy(false); }
+  }
+
+
+  async function resendConfirmation() {
+    const cleanEmail = email.trim().toLowerCase();
+    if (!cleanEmail || !cleanEmail.includes("@")) {
+      Alert.alert("Enter your email", "Type the email address you used to create your account.");
+      return;
+    }
+    setAuthBusy(true);
+    try {
+      const { error } = await supabase.auth.resend({ type: "signup", email: cleanEmail, options: { emailRedirectTo: "tunify://auth/callback" } });
+      if (error) throw error;
+      Alert.alert("Confirmation sent", "Open the newest TUNIFY confirmation email and tap Confirm email address.");
+    } catch (error) {
+      Alert.alert("Couldn't resend confirmation", error.message || "Please try again.");
     } finally { setAuthBusy(false); }
   }
 
@@ -304,6 +343,7 @@ export default function App() {
             {authBusy ? <ActivityIndicator color="#07111A" /> : <Text style={styles.authPrimaryText}>{authMode === "login" ? "SIGN IN" : "CREATE ACCOUNT"}</Text>}
           </TouchableOpacity>
           {authMode === "login" && <TouchableOpacity onPress={resetPassword} style={styles.authTextButton}><Text style={styles.authLink}>Forgot password?</Text></TouchableOpacity>}
+          {authMode === "login" && <TouchableOpacity onPress={resendConfirmation} style={styles.authTextButton} disabled={authBusy}><Text style={styles.authLink}>Resend confirmation email</Text></TouchableOpacity>}
           <TouchableOpacity onPress={() => setAuthMode(authMode === "login" ? "signup" : "login")} style={styles.authTextButton}>
             <Text style={styles.authSwitch}>{authMode === "login" ? "New to TUNIFY? " : "Already have an account? "}<Text style={styles.authLink}>{authMode === "login" ? "Create account" : "Sign in"}</Text></Text>
           </TouchableOpacity>
