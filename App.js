@@ -267,33 +267,42 @@ export default function App() {
           </>
         ) : (
           <>
-            <Text style={styles.eyebrow}>YOUR PERSONAL MUSIC PLAYER</Text>
-            <Text style={styles.heading}>Find your{"\\n"}frequency.</Text>
+            <Text style={styles.eyebrow}>YOUR SOUND. YOUR SPACE.</Text>
+            <Text style={styles.heading}>Listen your way.</Text>
             <TouchableOpacity style={styles.search} onPress={addMusic}>
-              <Ionicons name="folder-open-outline" size={19} color="#C8FF42" />
-              <Text style={styles.searchText}>Add MP3 / audio files from your phone</Text>
+              <Ionicons name="folder-open-outline" size={21} color="#C8FF42" />
+              <Text style={styles.searchText}>Choose music from phone</Text>
+              <Ionicons name="chevron-forward" size={18} color="#C8FF42" />
             </TouchableOpacity>
-            <Text style={styles.section}>Add your own MP3 link</Text>
-            <View style={styles.linkBox}>
-              <TextInput value={url} onChangeText={setUrl} placeholder="Paste a direct MP3 URL" placeholderTextColor="#7F877B" autoCapitalize="none" keyboardType="url" style={styles.input} />
-              <TouchableOpacity style={styles.smallAction} onPress={addMp3Link}><Ionicons name="add" size={19} color="#090B0A" /></TouchableOpacity>
-            </View>
             <TouchableOpacity style={styles.discoverCard} onPress={() => setTab("Discover")}>
-              <Ionicons name="globe-outline" size={22} color="#C8FF42" />
-              <View style={styles.trackText}><Text style={styles.trackTitle}>Discover free licensed music</Text><Text style={styles.artist}>Search online and download for offline listening</Text></View>
+              <Ionicons name="globe-outline" size={23} color="#C8FF42" />
+              <View style={styles.trackText}>
+                <Text style={styles.trackTitle}>Discover music</Text>
+                <Text style={styles.artist}>Search and download</Text>
+              </View>
               <Ionicons name="chevron-forward" color="#C8FF42" size={18} />
             </TouchableOpacity>
-            <View style={styles.sectionRow}><Text style={styles.section}>Your music</Text><TouchableOpacity onPress={() => setTab("Library")}><Text style={styles.seeAll}>VIEW LIBRARY</Text></TouchableOpacity></View>
+            <Text style={styles.section}>MP3 link</Text>
+            <View style={styles.linkBox}>
+              <TextInput value={url} onChangeText={setUrl} placeholder="Paste audio URL" placeholderTextColor="#7F877B" autoCapitalize="none" keyboardType="url" style={styles.input} />
+              <TouchableOpacity style={styles.smallAction} onPress={addMp3Link}><Ionicons name="add" size={19} color="#090B0A" /></TouchableOpacity>
+            </View>
+            <View style={styles.sectionRow}>
+              <Text style={styles.section}>Recently added</Text>
+              <TouchableOpacity onPress={() => setTab("Library")}><Text style={styles.seeAll}>SEE ALL</Text></TouchableOpacity>
+            </View>
             {loadingLibrary ? <ActivityIndicator color="#C8FF42" /> : tracks.length === 0 ? (
-              <TouchableOpacity style={styles.empty} onPress={addMusic}>
-                <Ionicons name="musical-notes-outline" size={34} color="#C8FF42" />
-                <Text style={styles.emptyTitle}>Your library starts here</Text>
-                <Text style={styles.emptySub}>Add phone music, an MP3 link, or discover free licensed tracks.</Text>
-              </TouchableOpacity>
-            ) : tracks.slice(0, 8).map((track, index) => (
+              <View style={styles.empty}>
+                <Ionicons name="musical-notes-outline" size={32} color="#C8FF42" />
+                <Text style={styles.emptyTitle}>Your music lives here</Text>
+              </View>
+            ) : tracks.slice(0, 5).map((track, index) => (
               <TouchableOpacity key={track.id} style={styles.track} onPress={() => playTrack(index)}>
                 <View style={[styles.trackArt, selectedIndex === index && styles.activeArt]}><Ionicons name="musical-note" size={21} color="#C8FF42" /></View>
-                <View style={styles.trackText}><Text numberOfLines={1} style={styles.trackTitle}>{track.title}</Text><Text style={styles.artist}>{track.downloaded ? "Downloaded · Offline ready" : track.artist}</Text></View>
+                <View style={styles.trackText}>
+                  <Text numberOfLines={1} style={styles.trackTitle}>{track.title}</Text>
+                  <Text style={styles.artist}>{track.downloaded ? "Offline" : track.artist}</Text>
+                </View>
                 <Ionicons name={selectedIndex === index && status.playing ? "volume-high" : "play"} size={19} color={selectedIndex === index && status.playing ? "#C8FF42" : "#A7B19F"} />
               </TouchableOpacity>
             ))}
