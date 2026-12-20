@@ -332,45 +332,85 @@ export default function App() {
           </>
         ) : (
           <>
-            <Text style={styles.eyebrow}>YOUR SOUND. YOUR SPACE.</Text>
-            <Text style={styles.heading}>Listen your way.</Text>
-            <TouchableOpacity style={styles.search} onPress={addMusic}>
-              <Ionicons name="folder-open-outline" size={21} color="#4BBBE8" />
-              <Text style={styles.searchText}>Choose music from phone</Text>
-              <Ionicons name="chevron-forward" size={18} color="#4BBBE8" />
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.categoryRail}>
+              {["For you", "Music", "Albums", "Playlists", "Offline"].map((label, index) => (
+                <TouchableOpacity key={label} style={[styles.categoryChip, index === 0 && styles.categoryChipActive]} onPress={() => index === 4 ? setTab("Library") : index === 2 ? setTab("Library") : index === 3 ? setTab("Library") : index === 1 ? setTab("Discover") : setTab("Home")}>
+                  <Text style={[styles.categoryText, index === 0 && styles.categoryTextActive]}>{label}</Text>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+
+            <TouchableOpacity style={styles.searchPrompt} onPress={() => setTab("Discover")}>
+              <Ionicons name="search" size={19} color="#A7B4BD" />
+              <Text style={styles.searchPromptText}>Search songs, artists and albums</Text>
             </TouchableOpacity>
-            <TouchableOpacity style={styles.discoverCard} onPress={() => setTab("Discover")}>
-              <Ionicons name="globe-outline" size={23} color="#4BBBE8" />
-              <View style={styles.trackText}>
-                <Text style={styles.trackTitle}>Discover music</Text>
-                <Text style={styles.artist}>Search and download</Text>
+
+            <Text style={styles.eyebrow}>TUNIFY SELECTS</Text>
+            <Text style={styles.heading}>Your sound, your space.</Text>
+            <TouchableOpacity style={styles.featureCard} onPress={() => tracks.length ? playTrack(0) : addMusic()} activeOpacity={0.9}>
+              {tracks[0]?.artworkUri ? <Image source={{uri:tracks[0].artworkUri}} style={styles.featureImage} resizeMode="cover" /> : (
+                <View style={styles.featureArtwork}>
+                  <Ionicons name="musical-notes" size={52} color="#4BBBE8" />
+                  <Text style={styles.featureArtworkWord}>TUNIFY</Text>
+                </View>
+              )}
+              <View style={styles.featureShade}>
+                <Text style={styles.featureKicker}>MADE FOR YOUR MOMENT</Text>
+                <Text style={styles.featureTitle}>{tracks.length ? "Pick up where you left off" : "Start your own soundtrack"}</Text>
+                <Text style={styles.featureSub}>{tracks.length ? tracks[0].title : "Add music from your phone to begin"}</Text>
+                <View style={styles.featureAction}><Ionicons name="play" size={15} color="#081019" /><Text style={styles.featureActionText}>{tracks.length ? "PLAY NOW" : "ADD YOUR MUSIC"}</Text></View>
               </View>
-              <Ionicons name="chevron-forward" color="#4BBBE8" size={18} />
             </TouchableOpacity>
-            <Text style={styles.section}>MP3 link</Text>
-            <View style={styles.linkBox}>
-              <TextInput value={url} onChangeText={setUrl} placeholder="Paste audio URL" placeholderTextColor="#7F877B" autoCapitalize="none" keyboardType="url" style={styles.input} />
-              <TouchableOpacity style={styles.smallAction} onPress={addMp3Link}><Ionicons name="add" size={19} color="#090B0A" /></TouchableOpacity>
-            </View>
+
             <View style={styles.sectionRow}>
-              <Text style={styles.section}>Recently added</Text>
-              <TouchableOpacity onPress={() => setTab("Library")}><Text style={styles.seeAll}>SEE ALL</Text></TouchableOpacity>
+              <Text style={styles.section}>Your rotation</Text>
+              <TouchableOpacity onPress={() => setTab("Library")}><Text style={styles.seeAll}>VIEW ALL</Text></TouchableOpacity>
+            </View>
+            {tracks.length === 0 ? (
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.cardRail}>
+                <TouchableOpacity style={styles.discoverTile} onPress={addMusic}>
+                  <View style={styles.tileArtwork}><Ionicons name="folder-open" size={34} color="#4BBBE8" /></View>
+                  <Text style={styles.tileTitle}>From your phone</Text><Text style={styles.tileSub}>Add your tracks</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={styles.discoverTile} onPress={() => setTab("Discover")}>
+                  <View style={[styles.tileArtwork,styles.tileArtworkAlt]}><Ionicons name="radio" size={36} color="#B8D6E5" /></View>
+                  <Text style={styles.tileTitle}>Discover music</Text><Text style={styles.tileSub}>Find free music</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={styles.discoverTile} onPress={() => setTab("Library")}>
+                  <View style={[styles.tileArtwork,styles.tileArtworkThird]}><Ionicons name="headset" size={36} color="#D6DDE2" /></View>
+                  <Text style={styles.tileTitle}>Your library</Text><Text style={styles.tileSub}>All in one place</Text>
+                </TouchableOpacity>
+              </ScrollView>
+            ) : (
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.cardRail}>
+                {tracks.map((track,index) => (
+                  <TouchableOpacity key={track.id} style={styles.musicTile} onPress={() => playTrack(index)}>
+                    {track.artworkUri ? <Image source={{uri:track.artworkUri}} style={styles.tilePoster} resizeMode="cover" /> : <View style={styles.tilePosterFallback}><Ionicons name="musical-note" size={34} color="#4BBBE8" /></View>}
+                    <Text numberOfLines={1} style={styles.tileTitle}>{track.title}</Text>
+                    <Text numberOfLines={1} style={styles.tileSub}>{track.artist}</Text>
+                  </TouchableOpacity>
+                ))}
+              </ScrollView>
+            )}
+
+            <View style={styles.sectionRow}>
+              <Text style={styles.section}>Albums & tracks</Text>
+              <TouchableOpacity onPress={() => setTab("Library")}><Text style={styles.seeAll}>YOUR LIBRARY</Text></TouchableOpacity>
             </View>
             {loadingLibrary ? <ActivityIndicator color="#4BBBE8" /> : tracks.length === 0 ? (
-              <View style={styles.empty}>
-                <Ionicons name="musical-notes-outline" size={32} color="#4BBBE8" />
-                <Text style={styles.emptyTitle}>Your music lives here</Text>
-              </View>
-            ) : tracks.slice(0, 5).map((track, index) => (
+              <TouchableOpacity style={styles.emptyHomeCard} onPress={addMusic}>
+                <Ionicons name="albums-outline" size={30} color="#4BBBE8" />
+                <View style={styles.trackText}><Text style={styles.trackTitle}>Your collection starts here</Text><Text style={styles.artist}>Choose music from your phone</Text></View>
+                <Ionicons name="chevron-forward" color="#4BBBE8" size={18} />
+              </TouchableOpacity>
+            ) : tracks.slice(0,5).map((track,index) => (
               <TouchableOpacity key={track.id} style={styles.track} onPress={() => playTrack(index)}>
-                <View style={[styles.trackArt, selectedIndex === index && styles.activeArt]}><Ionicons name="musical-note" size={21} color="#4BBBE8" /></View>
-                <View style={styles.trackText}>
-                  <Text numberOfLines={1} style={styles.trackTitle}>{track.title}</Text>
-                  <Text style={styles.artist}>{track.downloaded ? "Offline" : track.artist}</Text>
-                </View>
-                <Ionicons name={selectedIndex === index && status.playing ? "volume-high" : "play"} size={19} color={selectedIndex === index && status.playing ? "#4BBBE8" : "#A7B19F"} />
+                {track.artworkUri ? <Image source={{uri:track.artworkUri}} style={styles.trackArtImage} /> : <View style={styles.trackArt}><Ionicons name="musical-note" size={21} color="#4BBBE8" /></View>}
+                <View style={styles.trackText}><Text numberOfLines={1} style={styles.trackTitle}>{track.title}</Text><Text numberOfLines={1} style={styles.artist}>{track.artist}</Text></View>
+                <Ionicons name="play" size={19} color="#A7B19F" />
               </TouchableOpacity>
             ))}
+            <TouchableOpacity style={styles.addMusicRow} onPress={addMusic}><Ionicons name="add-circle-outline" size={20} color="#4BBBE8" /><Text style={styles.addMusicText}>Add music from device</Text></TouchableOpacity>
           </>
         )}
       </ScrollView>
@@ -407,6 +447,37 @@ const styles = StyleSheet.create({
   helper:{color:"#899187",fontSize:11,lineHeight:17,marginTop:12},
   search:{minHeight:58,borderRadius:14,backgroundColor:"#121820",flexDirection:"row",alignItems:"center",paddingHorizontal:17,gap:13,borderWidth:1,borderColor:"#202B34"},
   searchText:{color:"#B2B9AE",fontSize:12},
+  categoryRail:{paddingTop:5,paddingBottom:12,gap:9},
+  categoryChip:{paddingHorizontal:18,paddingVertical:10,borderRadius:22,backgroundColor:"#151D25",borderWidth:1,borderColor:"#26343E"},
+  categoryChipActive:{backgroundColor:"#193B4D",borderColor:"#4BBBE8"},
+  categoryText:{color:"#B4BEC5",fontSize:12,fontWeight:"600"},
+  categoryTextActive:{color:"#66C8F0"},
+  searchPrompt:{height:46,borderRadius:24,backgroundColor:"#111922",borderWidth:1,borderColor:"#253440",flexDirection:"row",alignItems:"center",paddingHorizontal:15,gap:10,marginTop:3,marginBottom:10},
+  searchPromptText:{color:"#8E9AA3",fontSize:12},
+  featureCard:{height:270,borderRadius:19,overflow:"hidden",backgroundColor:"#132333",borderWidth:1,borderColor:"#2B4658",marginTop:3},
+  featureImage:{width:"100%",height:"100%",position:"absolute"},
+  featureArtwork:{flex:1,alignItems:"center",justifyContent:"center",backgroundColor:"#102A3A"},
+  featureArtworkWord:{color:"#AFC7D4",fontSize:28,fontWeight:"800",letterSpacing:6,marginTop:14},
+  featureShade:{flex:1,justifyContent:"flex-end",padding:19,backgroundColor:"rgba(3,10,17,0.48)"},
+  featureKicker:{color:"#71C9ED",fontSize:9,fontWeight:"800",letterSpacing:2},
+  featureTitle:{color:"#F4F3EF",fontSize:23,fontWeight:"700",fontFamily:"Georgia",marginTop:7},
+  featureSub:{color:"#D1D9DE",fontSize:12,marginTop:5},
+  featureAction:{alignSelf:"flex-start",flexDirection:"row",alignItems:"center",gap:7,backgroundColor:"#4BBBE8",borderRadius:20,paddingHorizontal:13,paddingVertical:9,marginTop:13},
+  featureActionText:{color:"#07111A",fontSize:9,fontWeight:"900",letterSpacing:1},
+  cardRail:{gap:13,paddingRight:20},
+  discoverTile:{width:145},
+  tileArtwork:{height:145,borderRadius:15,backgroundColor:"#152C3C",alignItems:"center",justifyContent:"center",borderWidth:1,borderColor:"#28485A"},
+  tileArtworkAlt:{backgroundColor:"#202832"},
+  tileArtworkThird:{backgroundColor:"#1C2931"},
+  musicTile:{width:145},
+  tilePoster:{width:145,height:145,borderRadius:15,backgroundColor:"#17232C"},
+  tilePosterFallback:{width:145,height:145,borderRadius:15,backgroundColor:"#142B3B",alignItems:"center",justifyContent:"center"},
+  tileTitle:{color:"#F1F0EC",fontSize:12,fontWeight:"700",marginTop:9},
+  tileSub:{color:"#8998A1",fontSize:10,marginTop:4},
+  emptyHomeCard:{minHeight:76,backgroundColor:"#101922",borderWidth:1,borderColor:"#263A48",borderRadius:14,padding:14,flexDirection:"row",alignItems:"center",gap:12},
+  trackArtImage:{width:46,height:46,borderRadius:9,backgroundColor:"#17232C"},
+  addMusicRow:{flexDirection:"row",alignItems:"center",gap:8,paddingVertical:14},
+  addMusicText:{color:"#6BC5EA",fontSize:12,fontWeight:"600"},
   sectionRow:{marginTop:18,marginBottom:10,flexDirection:"row",justifyContent:"space-between",alignItems:"center"},
   section:{color:"#E8E7E2",fontSize:16,fontWeight:"700",marginTop:16,marginBottom:9},
   seeAll:{color:"#4BBBE8",fontSize:10,letterSpacing:1,fontWeight:"800"},
