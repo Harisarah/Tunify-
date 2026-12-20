@@ -1,9 +1,16 @@
-import React, { useState } from "react";
-import { SafeAreaView, View, Text, TouchableOpacity, ScrollView, StyleSheet, Alert } from "react-native";
+import React, { useEffect, useState } from "react";
+import {
+  SafeAreaView, View, Text, TouchableOpacity, ScrollView, StyleSheet,
+  Alert, TextInput, ActivityIndicator, Linking
+} from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { Ionicons } from "@expo/vector-icons";
 import * as DocumentPicker from "expo-document-picker";
+import * as FileSystem from "expo-file-system/legacy";
 import { useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
+
+const DOWNLOAD_DIR = FileSystem.documentDirectory + "tunify_downloads/";
+const INDEX_FILE = DOWNLOAD_DIR + "library.json";
 
 export default function App() {
   const player = useAudioPlayer(null);
@@ -11,29 +18,150 @@ export default function App() {
   const [tracks, setTracks] = useState([]);
   const [selectedIndex, setSelectedIndex] = useState(-1);
   const [tab, setTab] = useState("Home");
+  const [query, setQuery] = useState("");
+  const [url, setUrl] = useState("");
+  const [onlineResults, setOnlineResults] = useState([]);
+  const [searching, setSearching] = useState(false);
+  const [downloading, setDownloading] = useState("");
+  const [loadingLibrary, setLoadingLibrary] = useState(true);
   const selected = tracks[selectedIndex];
+
+  useEffect(() => {
+    (async () => {
+      try {
+        await FileSystem.makeDirectoryAsync(DOWNLOAD_DIR, { intermediates: true });
+        const info = await FileSystem.getInfoAsync(INDEX_FILE);
+        if (info.exists) {
+          const saved = JSON.parse(await FileSystem.readAsStringAsync(INDEX_FILE));
+          if (Array.isArray(saved)) setTracks(saved);
+        }
+      } catch (e) {
+        console.log("Could not restore downloaded library", e);
+      } finally {
+        setLoadingLibrary(false);
+      }
+    })();
+  }, []);
+
+  async function saveDownloadedLibrary(next) {
+    const saved = next.filter(item => item.downloaded);
+    await FileSystem.writeAsStringAsync(INDEX_FILE, JSON.stringify(saved));
+  }
 
   async function addMusic() {
     try {
       const result = await DocumentPicker.getDocumentAsync({
-        type: ["audio/*"],
-        copyToCacheDirectory: true,
-        multiple: true
+        type: ["audio/*"], copyToCacheDirectory: true, multiple: true
       });
       if (result.canceled) return;
       const additions = result.assets.map((asset, index) => ({
-        id: asset.uri + index,
-        title: asset.name.replace(/\\.[^/.]+$/, ""),
-        artist: "On your device",
-        uri: asset.uri
+        id: asset.uri + index, title: asset.name.replace(/\\.[^/.]+$/, ""),
+        artist: "On your device", uri: asset.uri, source: "device"
       }));
-      setTracks(old => [...old, ...additions]);
-      if (selectedIndex < 0 && additions.length) {
-        setSelectedIndex(0);
-        player.replace(additions[0].uri);
-      }
+      setTracks(old => {
+        const next = [...old, ...additions];
+        if (selectedIndex < 0 && additions.length) {
+          setSelectedIndex(0);
+          player.replace(additions[0].uri);
+        }
+        return next;
+      });
     } catch (error) {
       Alert.alert("Couldn't add music", "Please choose an audio file stored on your phone.");
+    }
+  }
+
+  async function addMp3Link() {
+    const clean = url.trim();
+    if (!/^https?:\\/\\//i.test(clean) || !/\\.(mp3|m4a|aac|wav|ogg)(\\?|#|$)/i.test(clean)) {
+      Alert.alert("Check the audio link", "Paste a direct HTTPS or HTTP audio-file URL ending in .mp3, .m4a, .aac, .wav or .ogg.");
+      return;
+    }
+    const name = decodeURIComponent(clean.split("/").pop().split("?")[0].split("#")[0]) || "Online audio";
+    const track = { id: "link-" + Date.now(), title: name.replace(/\\.[^/.]+$/, ""), artist: "Your audio link", uri: clean, source: "link" };
+    setTracks(old => [...old, track]);
+    setUrl("");
+    Alert.alert("Added to Tunify", "Your audio link is in the library. Tap it to play.");
+  }
+
+  async function searchOnline() {
+    const term = query.trim();
+    setSearching(true);
+    setOnlineResults([]);
+    try {
+      const lucene = term
+        ? 'mediatype:audio AND (title:(' + term.replace(/[():"]/g, " ") + ') OR creator:(' + term.replace(/[():"]/g, " ") + '))'
+        : "mediatype:audio";
+      const endpoint = "https://archive.org/advancedsearch.php?q=" + encodeURIComponent(lucene) +
+        "&fl[]=identifier&fl[]=title&fl[]=creator&rows=15&page=1&output=json&sort[]=downloads%20desc";
+      const response = await fetch(endpoint);
+      if (!response.ok) throw new Error("Search service returned " + response.status);
+      const data = await response.json();
+      const docs = (data.response && data.response.docs) || [];
+      const checked = await Promise.all(docs.slice(0, 12).map(async item => {
+        try {
+          const metaResponse = await fetch("https://archive.org/metadata/" + encodeURIComponent(item.identifier));
+          if (!metaResponse.ok) return null;
+          const meta = await metaResponse.json();
+          const license = String(meta.metadata?.licenseurl || meta.metadata?.license || "");
+          const allowed = /creativecommons\\.org\\/licenses\\//i.test(license) || /public.?domain/i.test(license);
+          if (!allowed) return null;
+          const audio = (meta.files || []).find(file =>
+            String(file.name || "").toLowerCase().endsWith(".mp3") &&
+            !String(file.name || "").includes("__ia_thumb")
+          );
+          if (!audio) return null;
+          return {
+            id: item.identifier,
+            title: item.title || item.identifier,
+            artist: item.creator || "Internet Archive contributor",
+            license,
+            fileName: audio.name,
+            size: audio.size || null
+          };
+        } catch (e) {
+          return null;
+        }
+      }));
+      setOnlineResults(checked.filter(Boolean));
+      if (!checked.some(Boolean)) {
+        Alert.alert("No matching tracks", "Try another search. Tunify only lists tracks with a Creative Commons or public-domain licence and an MP3 file.");
+      }
+    } catch (error) {
+      Alert.alert("Online search unavailable", "Check your internet connection and try again.");
+    } finally {
+      setSearching(false);
+    }
+  }
+
+  async function downloadTrack(item) {
+    if (downloading) return;
+    setDownloading(item.id);
+    try {
+      await FileSystem.makeDirectoryAsync(DOWNLOAD_DIR, { intermediates: true });
+      const safeName = item.fileName.split("/").pop().replace(/[^a-zA-Z0-9._-]/g, "_");
+      const localUri = DOWNLOAD_DIR + item.id.replace(/[^a-zA-Z0-9_-]/g, "_") + "_" + safeName;
+      const exists = await FileSystem.getInfoAsync(localUri);
+      if (!exists.exists) {
+        const source = "https://archive.org/download/" + encodeURIComponent(item.id) + "/" + item.fileName.split("/").map(encodeURIComponent).join("/");
+        const result = await FileSystem.downloadAsync(source, localUri);
+        if (result.status < 200 || result.status >= 300) throw new Error("Download failed");
+      }
+      const track = {
+        id: "archive-" + item.id, title: item.title, artist: item.artist,
+        uri: localUri, source: "Internet Archive · CC/Public Domain",
+        downloaded: true, license: item.license
+      };
+      setTracks(old => {
+        const next = old.some(t => t.id === track.id) ? old : [...old, track];
+        saveDownloadedLibrary(next).catch(() => {});
+        return next;
+      });
+      Alert.alert("Download complete", item.title + " is saved in your Tunify library for offline listening.");
+    } catch (error) {
+      Alert.alert("Download failed", "Please check your connection or try another track.");
+    } finally {
+      setDownloading("");
     }
   }
 
@@ -47,7 +175,7 @@ export default function App() {
 
   function togglePlayback() {
     if (!selected) {
-      Alert.alert("Add your music", "Tap the + button to choose MP3 or other audio files from your phone.");
+      Alert.alert("Add your music", "Choose a phone MP3, add your own audio link, or search online music.");
       return;
     }
     if (status.playing) player.pause();
@@ -55,18 +183,16 @@ export default function App() {
   }
 
   function nextTrack() {
-    if (!tracks.length) return;
-    playTrack((selectedIndex + 1 + tracks.length) % tracks.length);
+    if (tracks.length) playTrack((selectedIndex + 1 + tracks.length) % tracks.length);
   }
 
   function previousTrack() {
     if (!tracks.length) return;
-    if (status.currentTime > 3) {
-      player.seekTo(0);
-    } else {
-      playTrack((selectedIndex - 1 + tracks.length) % tracks.length);
-    }
+    if (status.currentTime > 3) player.seekTo(0);
+    else playTrack((selectedIndex - 1 + tracks.length) % tracks.length);
   }
+
+  const libraryTracks = tab === "Library" ? tracks : tracks.slice(0, 8);
 
   return (
     <SafeAreaView style={styles.safe}>
@@ -81,56 +207,99 @@ export default function App() {
         </TouchableOpacity>
       </View>
 
-      <ScrollView contentContainerStyle={styles.content}>
-        <Text style={styles.eyebrow}>YOUR PERSONAL MUSIC PLAYER</Text>
-        <Text style={styles.heading}>Find your{"\n"}frequency.</Text>
-        <TouchableOpacity style={styles.search} onPress={addMusic}>
-          <Ionicons name="folder-open-outline" size={19} color="#C8FF42" />
-          <Text style={styles.searchText}>Add MP3 / audio files from your phone</Text>
-        </TouchableOpacity>
-
-        <View style={styles.sectionRow}>
-          <Text style={styles.section}>Your music</Text>
-          <TouchableOpacity onPress={addMusic}><Text style={styles.seeAll}>+ ADD MUSIC</Text></TouchableOpacity>
-        </View>
-        {tracks.length === 0 ? (
-          <TouchableOpacity style={styles.empty} onPress={addMusic}>
-            <Ionicons name="musical-notes-outline" size={34} color="#C8FF42" />
-            <Text style={styles.emptyTitle}>Your library starts here</Text>
-            <Text style={styles.emptySub}>Tap to choose music stored on your phone.</Text>
-          </TouchableOpacity>
-        ) : tracks.map((track, index) => (
-          <TouchableOpacity key={track.id} style={styles.track} onPress={() => playTrack(index)}>
-            <View style={[styles.trackArt, selectedIndex === index && styles.activeArt]}>
-              <Ionicons name="musical-note" size={21} color="#C8FF42" />
+      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        {tab === "Discover" ? (
+          <>
+            <Text style={styles.eyebrow}>DISCOVER LEGAL FREE MUSIC</Text>
+            <Text style={styles.heading}>Find your next song.</Text>
+            <Text style={styles.helper}>Search Creative Commons and public-domain MP3s from the Internet Archive.</Text>
+            <View style={styles.inputRow}>
+              <TextInput value={query} onChangeText={setQuery} placeholder="Search songs or artists" placeholderTextColor="#7F877B" style={styles.input} returnKeyType="search" onSubmitEditing={searchOnline} />
+              <TouchableOpacity style={styles.actionButton} onPress={searchOnline} disabled={searching}>
+                {searching ? <ActivityIndicator color="#090B0A" /> : <Ionicons name="search" size={20} color="#090B0A" />}
+              </TouchableOpacity>
             </View>
-            <View style={styles.trackText}>
-              <Text numberOfLines={1} style={styles.trackTitle}>{track.title}</Text>
-              <Text style={styles.artist}>{track.artist}</Text>
+            {searching && <Text style={styles.helper}>Searching licensed music…</Text>}
+            {onlineResults.map(item => (
+              <View key={item.id} style={styles.result}>
+                <View style={styles.trackArt}><Ionicons name="musical-note" size={21} color="#C8FF42" /></View>
+                <View style={styles.trackText}>
+                  <Text numberOfLines={2} style={styles.trackTitle}>{item.title}</Text>
+                  <Text numberOfLines={1} style={styles.artist}>{item.artist}</Text>
+                  <Text numberOfLines={1} style={styles.license}>Creative Commons / Public Domain</Text>
+                </View>
+                <TouchableOpacity style={styles.downloadButton} onPress={() => downloadTrack(item)} disabled={!!downloading}>
+                  {downloading === item.id ? <ActivityIndicator color="#C8FF42" /> : <Ionicons name="download-outline" size={21} color="#C8FF42" />}
+                </TouchableOpacity>
+              </View>
+            ))}
+            <Text style={styles.helper}>Respect each track's licence and attribution terms. Music availability depends on the uploader's metadata.</Text>
+            <TouchableOpacity onPress={() => Linking.openURL("https://archive.org/details/audio")}><Text style={styles.sourceLink}>Browse Internet Archive audio ↗</Text></TouchableOpacity>
+          </>
+        ) : tab === "Library" ? (
+          <>
+            <Text style={styles.eyebrow}>YOUR COLLECTION</Text>
+            <Text style={styles.heading}>Your library.</Text>
+            <TouchableOpacity style={styles.search} onPress={addMusic}>
+              <Ionicons name="folder-open-outline" size={19} color="#C8FF42" />
+              <Text style={styles.searchText}>Add MP3 / audio files from your phone</Text>
+            </TouchableOpacity>
+            {libraryTracks.length === 0 ? <View style={styles.empty}><Ionicons name="musical-notes-outline" size={34} color="#C8FF42" /><Text style={styles.emptyTitle}>Your library starts here</Text></View> :
+              libraryTracks.map((track, index) => (
+                <TouchableOpacity key={track.id} style={styles.track} onPress={() => playTrack(index)}>
+                  <View style={[styles.trackArt, selectedIndex === index && styles.activeArt]}><Ionicons name="musical-note" size={21} color="#C8FF42" /></View>
+                  <View style={styles.trackText}><Text numberOfLines={1} style={styles.trackTitle}>{track.title}</Text><Text style={styles.artist}>{track.downloaded ? "Downloaded · Offline ready" : track.artist}</Text></View>
+                  <Ionicons name={selectedIndex === index && status.playing ? "volume-high" : "play"} size={19} color={selectedIndex === index && status.playing ? "#C8FF42" : "#A7B19F"} />
+                </TouchableOpacity>
+              ))}
+          </>
+        ) : (
+          <>
+            <Text style={styles.eyebrow}>YOUR PERSONAL MUSIC PLAYER</Text>
+            <Text style={styles.heading}>Find your{"\\n"}frequency.</Text>
+            <TouchableOpacity style={styles.search} onPress={addMusic}>
+              <Ionicons name="folder-open-outline" size={19} color="#C8FF42" />
+              <Text style={styles.searchText}>Add MP3 / audio files from your phone</Text>
+            </TouchableOpacity>
+            <Text style={styles.section}>Add your own MP3 link</Text>
+            <View style={styles.linkBox}>
+              <TextInput value={url} onChangeText={setUrl} placeholder="Paste a direct MP3 URL" placeholderTextColor="#7F877B" autoCapitalize="none" keyboardType="url" style={styles.input} />
+              <TouchableOpacity style={styles.smallAction} onPress={addMp3Link}><Ionicons name="add" size={19} color="#090B0A" /></TouchableOpacity>
             </View>
-            {selectedIndex === index && status.playing
-              ? <Ionicons name="volume-high" size={19} color="#C8FF42" />
-              : <Ionicons name="play" size={18} color="#A7B19F" />}
-          </TouchableOpacity>
-        ))}
+            <TouchableOpacity style={styles.discoverCard} onPress={() => setTab("Discover")}>
+              <Ionicons name="globe-outline" size={22} color="#C8FF42" />
+              <View style={styles.trackText}><Text style={styles.trackTitle}>Discover free licensed music</Text><Text style={styles.artist}>Search online and download for offline listening</Text></View>
+              <Ionicons name="chevron-forward" color="#C8FF42" size={18} />
+            </TouchableOpacity>
+            <View style={styles.sectionRow}><Text style={styles.section}>Your music</Text><TouchableOpacity onPress={() => setTab("Library")}><Text style={styles.seeAll}>VIEW LIBRARY</Text></TouchableOpacity></View>
+            {loadingLibrary ? <ActivityIndicator color="#C8FF42" /> : tracks.length === 0 ? (
+              <TouchableOpacity style={styles.empty} onPress={addMusic}>
+                <Ionicons name="musical-notes-outline" size={34} color="#C8FF42" />
+                <Text style={styles.emptyTitle}>Your library starts here</Text>
+                <Text style={styles.emptySub}>Add phone music, an MP3 link, or discover free licensed tracks.</Text>
+              </TouchableOpacity>
+            ) : tracks.slice(0, 8).map((track, index) => (
+              <TouchableOpacity key={track.id} style={styles.track} onPress={() => playTrack(index)}>
+                <View style={[styles.trackArt, selectedIndex === index && styles.activeArt]}><Ionicons name="musical-note" size={21} color="#C8FF42" /></View>
+                <View style={styles.trackText}><Text numberOfLines={1} style={styles.trackTitle}>{track.title}</Text><Text style={styles.artist}>{track.downloaded ? "Downloaded · Offline ready" : track.artist}</Text></View>
+                <Ionicons name={selectedIndex === index && status.playing ? "volume-high" : "play"} size={19} color={selectedIndex === index && status.playing ? "#C8FF42" : "#A7B19F"} />
+              </TouchableOpacity>
+            ))}
+          </>
+        )}
       </ScrollView>
 
       <View style={styles.playerBar}>
         <View style={styles.miniArt}><Ionicons name="musical-note" color="#C8FF42" size={18} /></View>
-        <View style={styles.playerText}>
-          <Text numberOfLines={1} style={styles.playerTitle}>{selected ? selected.title : "Nothing playing"}</Text>
-          <Text style={styles.artist}>{selected ? selected.artist : "Choose a song to begin"}</Text>
-        </View>
+        <View style={styles.playerText}><Text numberOfLines={1} style={styles.playerTitle}>{selected ? selected.title : "Nothing playing"}</Text><Text style={styles.artist}>{selected ? selected.artist : "Choose a song to begin"}</Text></View>
         <TouchableOpacity onPress={previousTrack} style={styles.control}><Ionicons name="play-skip-back" size={19} color="#F3F5F0" /></TouchableOpacity>
-        <TouchableOpacity onPress={togglePlayback} style={styles.playButton}>
-          <Ionicons name={status.playing ? "pause" : "play"} size={22} color="#090B0A" />
-        </TouchableOpacity>
+        <TouchableOpacity onPress={togglePlayback} style={styles.playButton}><Ionicons name={status.playing ? "pause" : "play"} size={22} color="#090B0A" /></TouchableOpacity>
         <TouchableOpacity onPress={nextTrack} style={styles.control}><Ionicons name="play-skip-forward" size={19} color="#F3F5F0" /></TouchableOpacity>
       </View>
       <View style={styles.nav}>
-        {["Home", "Library"].map(item => (
+        {[["Home", "home"], ["Discover", "compass"], ["Library", "library"]].map(([item, icon]) => (
           <TouchableOpacity key={item} style={styles.navItem} onPress={() => setTab(item)}>
-            <Ionicons name={item === "Home" ? "home" : "library"} size={20} color={tab === item ? "#C8FF42" : "#777E76"} />
+            <Ionicons name={icon} size={20} color={tab === item ? "#C8FF42" : "#777E76"} />
             <Text style={[styles.navLabel, tab === item && styles.navActive]}>{item}</Text>
           </TouchableOpacity>
         ))}
@@ -149,20 +318,23 @@ const styles = StyleSheet.create({
   content:{paddingHorizontal:22,paddingBottom:24},
   eyebrow:{color:"#C8FF42",fontSize:10,letterSpacing:2,marginTop:23,fontWeight:"700"},
   heading:{color:"#F3F5F0",fontSize:37,lineHeight:41,fontWeight:"800",marginTop:8,marginBottom:20},
+  helper:{color:"#899187",fontSize:11,lineHeight:17,marginTop:12},
   search:{height:52,borderRadius:13,backgroundColor:"#171B17",flexDirection:"row",alignItems:"center",paddingHorizontal:15,gap:11},
   searchText:{color:"#B2B9AE",fontSize:12},
-  sectionRow:{marginTop:29,marginBottom:14,flexDirection:"row",justifyContent:"space-between",alignItems:"center"},
-  section:{color:"#F0F2ED",fontSize:18,fontWeight:"700"},
+  sectionRow:{marginTop:25,marginBottom:14,flexDirection:"row",justifyContent:"space-between",alignItems:"center"},
+  section:{color:"#F0F2ED",fontSize:18,fontWeight:"700",marginTop:22,marginBottom:12},
   seeAll:{color:"#C8FF42",fontSize:10,letterSpacing:1,fontWeight:"800"},
-  empty:{borderWidth:1,borderColor:"#30382D",borderStyle:"dashed",borderRadius:16,padding:30,alignItems:"center",gap:10,marginTop:6},
+  empty:{borderWidth:1,borderColor:"#30382D",borderStyle:"dashed",borderRadius:16,padding:30,alignItems:"center",gap:10,marginTop:12},
   emptyTitle:{color:"#F0F2ED",fontSize:16,fontWeight:"700"},
   emptySub:{color:"#899187",fontSize:12,textAlign:"center"},
   track:{flexDirection:"row",alignItems:"center",paddingVertical:10,gap:12},
+  result:{flexDirection:"row",alignItems:"center",paddingVertical:12,gap:12,borderBottomWidth:1,borderBottomColor:"#20271E"},
   trackArt:{width:46,height:46,borderRadius:10,backgroundColor:"#20271E",alignItems:"center",justifyContent:"center"},
   activeArt:{backgroundColor:"#303D2B"},
-  trackText:{flex:1},
+  trackText:{flex:1,minWidth:0},
   trackTitle:{color:"#F0F2ED",fontSize:13,fontWeight:"600"},
   artist:{color:"#8B9288",fontSize:10,marginTop:3},
+  license:{color:"#C8FF42",fontSize:9,marginTop:4},
   playerBar:{marginHorizontal:10,marginBottom:8,backgroundColor:"#20271E",borderRadius:13,padding:8,flexDirection:"row",alignItems:"center",gap:8},
   miniArt:{width:35,height:35,borderRadius:7,backgroundColor:"#303D2B",alignItems:"center",justifyContent:"center"},
   playerText:{flex:1,minWidth:0},
@@ -172,5 +344,13 @@ const styles = StyleSheet.create({
   nav:{borderTopWidth:1,borderTopColor:"#1D221C",paddingTop:10,paddingBottom:8,flexDirection:"row",justifyContent:"space-around"},
   navItem:{alignItems:"center",gap:3,minWidth:65},
   navLabel:{color:"#777E76",fontSize:9},
-  navActive:{color:"#C8FF42",fontWeight:"700"}
+  navActive:{color:"#C8FF42",fontWeight:"700"},
+  inputRow:{flexDirection:"row",alignItems:"center",gap:9,marginTop:15},
+  input:{flex:1,color:"#F3F5F0",fontSize:12,minHeight:44,paddingHorizontal:12,backgroundColor:"#171B17",borderRadius:11},
+  actionButton:{width:46,height:44,borderRadius:11,backgroundColor:"#C8FF42",alignItems:"center",justifyContent:"center"},
+  linkBox:{flexDirection:"row",gap:9,alignItems:"center"},
+  smallAction:{width:44,height:44,borderRadius:11,backgroundColor:"#C8FF42",alignItems:"center",justifyContent:"center"},
+  discoverCard:{flexDirection:"row",alignItems:"center",gap:12,backgroundColor:"#171B17",borderRadius:13,padding:14,marginTop:18},
+  downloadButton:{width:38,height:38,alignItems:"center",justifyContent:"center",borderRadius:10,backgroundColor:"#20271E"},
+  sourceLink:{color:"#C8FF42",fontSize:11,marginTop:12}
 });
