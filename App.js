@@ -8,6 +8,7 @@ import { Ionicons } from "@expo/vector-icons";
 import * as DocumentPicker from "expo-document-picker";
 import * as FileSystem from "expo-file-system/legacy";
 import { useAudioPlayer, useAudioPlayerStatus, setAudioModeAsync } from "expo-audio";
+import { supabase } from "./supabase";
 
 function formatTime(value) {
   const seconds = Math.max(0, Math.floor(Number(value) || 0));
@@ -20,6 +21,12 @@ const INDEX_FILE = DOWNLOAD_DIR + "library.json";
 export default function App() {
   const player = useAudioPlayer(null);
   const status = useAudioPlayerStatus(player);
+  const [session, setSession] = useState(null);
+  const [authReady, setAuthReady] = useState(false);
+  const [authMode, setAuthMode] = useState("login");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [authBusy, setAuthBusy] = useState(false);
   const [tracks, setTracks] = useState([]);
   const [selectedIndex, setSelectedIndex] = useState(-1);
   const [tab, setTab] = useState("Home");
@@ -30,6 +37,55 @@ export default function App() {
   const [downloading, setDownloading] = useState("");
   const [loadingLibrary, setLoadingLibrary] = useState(true);
   const selected = tracks[selectedIndex];
+
+
+  useEffect(() => {
+    let mounted = true;
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      if (mounted) { setSession(session); setAuthReady(true); }
+    }).catch(() => { if (mounted) setAuthReady(true); });
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      setSession(nextSession);
+      setAuthReady(true);
+    });
+    return () => { mounted = false; subscription.unsubscribe(); };
+  }, []);
+
+  async function submitAuth() {
+    const cleanEmail = email.trim().toLowerCase();
+    if (!cleanEmail || !cleanEmail.includes("@") || password.length < 6) {
+      Alert.alert("Check your details", "Enter a valid email and a password with at least 6 characters.");
+      return;
+    }
+    setAuthBusy(true);
+    try {
+      if (authMode === "signup") {
+        const { data, error } = await supabase.auth.signUp({ email: cleanEmail, password });
+        if (error) throw error;
+        if (!data.session) Alert.alert("Check your email", "Confirm your email address, then return and sign in.");
+      } else {
+        const { error } = await supabase.auth.signInWithPassword({ email: cleanEmail, password });
+        if (error) throw error;
+      }
+    } catch (error) {
+      Alert.alert(authMode === "signup" ? "Couldn't create account" : "Login failed", error.message || "Please try again.");
+    } finally { setAuthBusy(false); }
+  }
+
+  async function resetPassword() {
+    const cleanEmail = email.trim().toLowerCase();
+    if (!cleanEmail || !cleanEmail.includes("@")) {
+      Alert.alert("Enter your email", "Type your account email above first.");
+      return;
+    }
+    const { error } = await supabase.auth.resetPasswordForEmail(cleanEmail);
+    Alert.alert(error ? "Couldn't send reset email" : "Check your inbox", error?.message || "Password reset instructions have been sent.");
+  }
+
+  async function signOut() {
+    const { error } = await supabase.auth.signOut();
+    if (error) Alert.alert("Sign out failed", error.message);
+  }
 
   useEffect(() => {
     (async () => {
@@ -228,6 +284,35 @@ export default function App() {
 
   const libraryTracks = tab === "Library" ? tracks : tracks.slice(0, 8);
 
+
+  if (!authReady) {
+    return <SafeAreaView style={styles.safe}><StatusBar style="light" /><View style={styles.authLoading}><ActivityIndicator size="large" color="#4BBBE8" /><Text style={styles.authHint}>Preparing your TUNIFY account…</Text></View></SafeAreaView>;
+  }
+  if (!session) {
+    return (
+      <SafeAreaView style={styles.safe}>
+        <StatusBar style="light" />
+        <View style={styles.authScreen}>
+          <View style={styles.authLogo}><Ionicons name="musical-notes" size={35} color="#4BBBE8" /></View>
+          <Text style={styles.authBrand}>TUNIFY<Text style={styles.dot}>.</Text></Text>
+          <Text style={styles.authTag}>YOUR MUSIC. YOUR WORLD.</Text>
+          <Text style={styles.authTitle}>{authMode === "login" ? "Welcome back" : "Create your account"}</Text>
+          <Text style={styles.authHint}>{authMode === "login" ? "Sign in to continue to your music." : "Join TUNIFY and keep your music space yours."}</Text>
+          <TextInput value={email} onChangeText={setEmail} placeholder="Email address" placeholderTextColor="#7F8992" autoCapitalize="none" keyboardType="email-address" autoCorrect={false} style={styles.authInput} />
+          <TextInput value={password} onChangeText={setPassword} placeholder="Password (at least 6 characters)" placeholderTextColor="#7F8992" secureTextEntry style={styles.authInput} />
+          <TouchableOpacity style={styles.authPrimary} onPress={submitAuth} disabled={authBusy}>
+            {authBusy ? <ActivityIndicator color="#07111A" /> : <Text style={styles.authPrimaryText}>{authMode === "login" ? "SIGN IN" : "CREATE ACCOUNT"}</Text>}
+          </TouchableOpacity>
+          {authMode === "login" && <TouchableOpacity onPress={resetPassword} style={styles.authTextButton}><Text style={styles.authLink}>Forgot password?</Text></TouchableOpacity>}
+          <TouchableOpacity onPress={() => setAuthMode(authMode === "login" ? "signup" : "login")} style={styles.authTextButton}>
+            <Text style={styles.authSwitch}>{authMode === "login" ? "New to TUNIFY? " : "Already have an account? "}<Text style={styles.authLink}>{authMode === "login" ? "Create account" : "Sign in"}</Text></Text>
+          </TouchableOpacity>
+          <Text style={styles.authFooter}>A private music space, made for you.</Text>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
   return (
     <SafeAreaView style={styles.safe}>
       <StatusBar style="light" />
@@ -236,7 +321,7 @@ export default function App() {
           <Text style={styles.brand}>TUNIFY<Text style={styles.dot}>.</Text></Text>
           <Text style={styles.tagline}>YOUR MUSIC. YOUR WORLD.</Text>
         </View>
-        <TouchableOpacity style={styles.avatar} onPress={addMusic}>
+        <TouchableOpacity style={styles.avatar} onPress={() => Alert.alert("Your account", session.user?.email || "", [{ text: "Sign out", style: "destructive", onPress: signOut }, { text: "Close" }])}>
           <Ionicons name="add" size={23} color="#4BBBE8" />
         </TouchableOpacity>
       </View>
@@ -434,7 +519,23 @@ export default function App() {
   );
 }
 
+
 const styles = StyleSheet.create({
+  authLoading:{flex:1,alignItems:"center",justifyContent:"center",gap:14},
+  authScreen:{flex:1,justifyContent:"center",paddingHorizontal:28},
+  authLogo:{width:76,height:76,borderRadius:24,alignSelf:"center",alignItems:"center",justifyContent:"center",backgroundColor:"#122B3A",borderWidth:1,borderColor:"#31576B",marginBottom:17},
+  authBrand:{color:"#F1F0EC",fontSize:32,fontWeight:"800",letterSpacing:4,textAlign:"center"},
+  authTag:{color:"#84929B",fontSize:9,letterSpacing:2.5,textAlign:"center",marginTop:5,marginBottom:42},
+  authTitle:{color:"#F1F0EC",fontSize:27,fontWeight:"700",textAlign:"left"},
+  authHint:{color:"#8998A1",fontSize:12,lineHeight:18,marginTop:8,marginBottom:22},
+  authInput:{height:54,borderRadius:13,backgroundColor:"#111922",borderWidth:1,borderColor:"#293B47",paddingHorizontal:16,color:"#F1F0EC",fontSize:14,marginBottom:12},
+  authPrimary:{height:54,borderRadius:14,backgroundColor:"#4BBBE8",alignItems:"center",justifyContent:"center",marginTop:7},
+  authPrimaryText:{color:"#07111A",fontSize:12,fontWeight:"900",letterSpacing:1.5},
+  authTextButton:{alignItems:"center",paddingVertical:13},
+  authLink:{color:"#65C7EE",fontWeight:"700"},
+  authSwitch:{color:"#AAB5BC",fontSize:12},
+  authFooter:{color:"#66747D",fontSize:10,textAlign:"center",marginTop:34,letterSpacing:0.5},
+
   safe:{flex:1,backgroundColor:"#080B10"},
   header:{paddingHorizontal:20,paddingTop:28,paddingBottom:14,flexDirection:"row",justifyContent:"space-between",alignItems:"center"},
   brand:{color:"#F1F0EC",fontSize:27,fontWeight:"700",fontFamily:"Georgia",letterSpacing:2.4},
