@@ -86,31 +86,41 @@ export default function App() {
 
   async function searchOnline() {
     const term = query.trim();
+    if (!term) {
+      Alert.alert("Search for music", "Enter a song title or artist name first.");
+      return;
+    }
     setSearching(true);
     setOnlineResults([]);
     try {
-      const lucene = term
-        ? 'mediatype:audio AND (title:(' + term.replace(/[():"]/g, " ") + ') OR creator:(' + term.replace(/[():"]/g, " ") + '))'
-        : "mediatype:audio";
+      const safeTerms = term.toLowerCase().split(/\\s+/).map(word => word.replace(/[^a-z0-9]/g, "")).filter(Boolean);
+      const fieldQuery = safeTerms.length
+        ? "(" + ["title", "creator"].map(field => field + ":(" + safeTerms.map(word => word + "*").join(" AND ") + ")").join(" OR ") + ")"
+        : "title:*";
+      const lucene = "mediatype:audio AND " + fieldQuery;
       const endpoint = "https://archive.org/advancedsearch.php?q=" + encodeURIComponent(lucene) +
-        "&fl[]=identifier&fl[]=title&fl[]=creator&rows=15&page=1&output=json&sort[]=downloads%20desc";
+        "&fl[]=identifier&fl[]=title&fl[]=creator&rows=60&page=1&output=json&sort[]=downloads%20desc";
       const response = await fetch(endpoint);
       if (!response.ok) throw new Error("Search service returned " + response.status);
       const data = await response.json();
       const docs = (data.response && data.response.docs) || [];
-      const checked = await Promise.all(docs.slice(0, 12).map(async item => {
+      const checked = await Promise.all(docs.slice(0, 40).map(async item => {
         try {
           const metaResponse = await fetch("https://archive.org/metadata/" + encodeURIComponent(item.identifier));
           if (!metaResponse.ok) return null;
           const meta = await metaResponse.json();
-          const license = String(meta.metadata?.licenseurl || meta.metadata?.license || "");
+          const license = String(meta.metadata?.licenseurl || meta.metadata?.license || meta.metadata?.rights || "");
           const normalizedLicense = license.toLowerCase();
-          const allowed = normalizedLicense.includes("creativecommons.org/licenses/") || normalizedLicense.includes("public domain") || normalizedLicense.includes("public-domain");
+          const allowed = normalizedLicense.includes("creativecommons.org/licenses/") ||
+            normalizedLicense.includes("creativecommons.org/publicdomain/") ||
+            normalizedLicense.includes("public domain") ||
+            normalizedLicense.includes("public-domain");
           if (!allowed) return null;
-          const audio = (meta.files || []).find(file =>
-            String(file.name || "").toLowerCase().endsWith(".mp3") &&
-            !String(file.name || "").includes("__ia_thumb")
-          );
+          const audio = (meta.files || []).find(file => {
+            const name = String(file.name || "").toLowerCase();
+            return (name.endsWith(".mp3") || name.endsWith(".m4a") || name.endsWith(".ogg")) &&
+              !name.includes("__ia_thumb") && !name.includes("_spectrogram");
+          });
           if (!audio) return null;
           return {
             id: item.identifier,
@@ -124,9 +134,10 @@ export default function App() {
           return null;
         }
       }));
-      setOnlineResults(checked.filter(Boolean));
-      if (!checked.some(Boolean)) {
-        Alert.alert("No matching tracks", "Try another search. Tunify only lists tracks with a Creative Commons or public-domain licence and an MP3 file.");
+      const results = checked.filter(Boolean);
+      setOnlineResults(results);
+      if (!results.length) {
+        Alert.alert("No licensed matches found", "The Archive may not have a matching MP3 with a clearly recorded free licence. Try a shorter English title or artist name, or add your own MP3 link on Home. Commercial songs need permission from the rights holder.");
       }
     } catch (error) {
       Alert.alert("Online search unavailable", "Check your internet connection and try again.");
